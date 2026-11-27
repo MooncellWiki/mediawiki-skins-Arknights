@@ -399,6 +399,7 @@
 				"resources/skins.arknights.scripts/shortLink.js",
 				"resources/skins.arknights.scripts/catlinks.js",
 				"resources/skins.arknights.scripts/interactive.js",
+				"resources/skins.arknights.scripts/ooui.js",
 				"resources/skins.arknights.scripts/sidebarTree.js",
 				"resources/design-system/sidebar-tree.js",
 				"resources/design-system/client-prefs.js",

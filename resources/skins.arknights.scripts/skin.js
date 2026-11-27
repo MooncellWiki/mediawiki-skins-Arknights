@@ -22,6 +22,8 @@ function main() {
 	require( './shortLink.js' ).init();
 	require( './catlinks.js' ).init();
 	require( './interactive.js' ).init();
+	// OOUI menus / popups clipped below the sticky header, not behind it
+	require( './ooui.js' ).init();
 	// Multi-level sidebar navigation (shared with the design-system preview)
 	require( './sidebarTree.js' ).init( config );
 }
