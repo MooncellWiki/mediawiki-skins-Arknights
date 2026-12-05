@@ -237,7 +237,8 @@ scripts/sync-design-system.sh     同步设计系统：拷贝 packages/css/src �
 | 正文 `--ak-font-body` | Noto Sans SC 100–900 可变 | OFL；沿用 Google 的 101 片 `unicode-range` 切分，一页典型只下 5–15 片 |
 | 展示 `--ak-font-display` | Novecento Sans Wide 500–800 → Bender → Oswald | Novecento 500–700 是完整字形（带 `lnum`：用展示字的规则都带 `font-variant-numeric: lining-nums`，数字与大写等高）；Novecento 800 与 Bender 取自明日方舟官网静态资源（**ASCII 子集**，`·` `»` `—` 等非 ASCII 逐字落到后面的 OFL 字体） |
 | HUD 标签 / 数值 `--ak-font-label` | Bender 400/700 → Chakra Petch | 同上；Chakra Petch（OFL）接非 ASCII |
-| 压缩 `--ak-font-condensed` / 等宽 `--ak-font-mono` | Oswald / JetBrains Mono | OFL |
+| 压缩 `--ak-font-condensed` | Oswald 200–700 可变 | OFL |
+| 等宽 `--ak-font-mono` | —（系统等宽） | 不自托管，走各平台系统等宽字 |
 
 - **来源**：各族的 `LICENSE` / `NOTICE.md` 随字体文件放在 `resources/design-system/fonts/<族>/`。上游 `prts-design/scripts/fetch-fonts.py` 负责生成，这里只做同步。
 - **落盘 ≈5MB，但按需下载**：`font-display: swap` + `unicode-range` 分片，ResourceLoader 只重写 `url()` 不内联。上线后建议确认 CSSMin 没有动 `unicode-range`。
