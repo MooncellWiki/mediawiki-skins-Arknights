@@ -243,7 +243,7 @@ scripts/sync-design-system.sh     同步设计系统：拷贝 packages/css/src �
 - **来源**：各族的 `LICENSE` / `NOTICE.md` 随字体文件放在 `resources/design-system/fonts/<族>/`。上游 `prts-design/scripts/fetch-fonts.py` 负责生成，这里只做同步。
 - **落盘 ≈5MB，但按需下载**：`font-display: swap` + `unicode-range` 分片，ResourceLoader 只重写 `url()` 不内联。上线后建议确认 CSSMin 没有动 `unicode-range`。
 - **要关掉**（用户偏好 / Gadget / 低带宽）：把 `skins.arknights.fonts` 从 `skin.json` 的 `styles` 里去掉即可，字体链会自然退到装机字与系统字，排版不塌。
-- **数字**：Bender 只做 HUD 层（徽章、面板数值、大字号）。正文尺寸的连续数字（时间戳、差异行号、分页页数、表格数字列）走正文字体 + `font-variant-numeric: tabular-nums` —— Noto Sans SC 的数字本身等宽，天然对齐，而官网 Bender 子集没有 `tnum`、小字号又偏细。
+- **数字**：Bender 只做 HUD 层（徽章、面板数值、大字号；已通过上游脚本补全 `tnum` 等宽数字）。正文尺寸的连续数字（时间戳、差异行号、分页页数、表格数字列）走正文字体 + `font-variant-numeric: tabular-nums` —— Noto Sans SC 的数字本身等宽，而 Bender 在小字号常规字重下笔画偏细、斜杠 `0` 不易扫读。
 
 ## 表单控件
 
