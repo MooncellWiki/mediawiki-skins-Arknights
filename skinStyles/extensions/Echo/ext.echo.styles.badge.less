@@ -21,6 +21,13 @@
 		border-radius: 0;
 		opacity: 0.8;
 
+		// MW 1.47 wraps Echo's 0.51 all-read opacity in body:not(.skin-vector-2022) (1-3-1),
+		// outranking the base 0.8 rule above (1-2-1). Matching (1-3-1) here before :hover
+		// restores 0.8 while letting :hover and .is-open still raise it to 1.
+		&.mw-echo-notifications-badge-all-read {
+			opacity: 0.8;
+		}
+
 		// Anything unread lights the whole badge up. The counter is composited inside the
 		// badge, and a child cannot opt out of its parent's opacity, so the 0.8 that keeps
 		// the glyph in line with the other header icons dims the count along with it.
@@ -34,11 +41,6 @@
 		// nobody could see.
 		&:hover {
 			opacity: 1;
-		}
-
-		// Echo draws its own focus shadow; the ring itself is handled below.
-		&:focus {
-			box-shadow: none;
 		}
 
 		// Geometry copied from the design system's .ak-badge (prts-design aee7ea4), which the
@@ -159,10 +161,21 @@
 	}
 }
 
-// Only silence the browser's own ring where the rule above can actually replace it —
-// without :has() support the badge would otherwise focus with no visible indicator at all.
+// Only silence the browser's own ring and Echo's focus shadow where the :has() ring above
+// can actually replace them — without :has() support the badge would otherwise focus with no
+// visible indicator at all.
 @supports selector( :has( * ) ) {
-	.ak-header__notifications ul .mw-echo-notifications-badge:focus-visible {
-		outline: 0;
+	.ak-header__notifications ul {
+		#pt-notifications-alert .mw-echo-notifications-badge,
+		#pt-notifications-notice .mw-echo-notifications-badge {
+			&:focus,
+			&:focus-visible {
+				box-shadow: none;
+			}
+
+			&:focus-visible {
+				outline: 0;
+			}
+		}
 	}
 }

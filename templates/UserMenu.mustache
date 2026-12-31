@@ -25,7 +25,7 @@
 		</summary>
 		<div class="ak-menu ak-menu--right ak-header__user-card">
 			{{#is-registered}}
-			{{#data-user-page}}<a class="ak-menu__head" id="pt-userpage" href="{{href}}"{{{html-attributes}}}><span class="ak-avatar"><span class="ak-icon ak-icon--userAvatar"></span></span><span class="ak-menu__head-name">{{username}}</span></a>{{/data-user-page}}
+			{{#data-user-page}}<a class="ak-menu__head{{#class}} {{.}}{{/class}}" id="pt-userpage" href="{{href}}"{{{html-attributes}}}><span class="ak-avatar"><span class="ak-icon ak-icon--userAvatar"></span></span><span class="ak-menu__head-name">{{username}}</span></a>{{/data-user-page}}
 			{{^data-user-page}}<div class="ak-menu__head"><span class="ak-icon ak-icon--userAvatar"></span>{{username}}</div>{{/data-user-page}}
 			{{/is-registered}}
 			{{#data-user-interface-preferences}}{{>MenuGroup}}{{/data-user-interface-preferences}}

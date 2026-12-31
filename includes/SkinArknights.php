@@ -114,6 +114,7 @@ class SkinArknights extends SkinMustache {
 	 * @param array &$content_navigation
 	 */
 	protected function runOnSkinTemplateNavigationHooks( SkinTemplate $skin, &$content_navigation ): void {
+		$hadUserMenuUserPage = isset( $content_navigation['user-menu']['userpage'] );
 		parent::runOnSkinTemplateNavigationHooks( $skin, $content_navigation );
 
 		// Promote the watch star from the "more" dropdown to the views tabs (as Vector does)
@@ -125,12 +126,21 @@ class SkinArknights extends SkinMustache {
 		}
 
 		// The user page link is the head of the user card (a.ak-menu__head#pt-userpage), so the
-		// name shows up once: take it out of the menu before the portlet is rendered.
+		// name shows up once: lift and remove it from user-menu when core puts it there (MW 1.43),
+		// or read it from user-page when core had already omitted it from user-menu before hooks
+		// ran because this skin requests the `user-page` menu (MW 1.47+). Checking $hadUserMenuUserPage
+		// avoids resurrecting a userpage link that a MW 1.43 hook intentionally removed.
+		$this->userPageLink = null;
 		if ( isset( $content_navigation['user-menu']['userpage'] )
 			&& is_array( $content_navigation['user-menu']['userpage'] )
 		) {
 			$this->userPageLink = $content_navigation['user-menu']['userpage'];
 			unset( $content_navigation['user-menu']['userpage'] );
+		} elseif ( !$hadUserMenuUserPage
+			&& isset( $content_navigation['user-page']['userpage'] )
+			&& is_array( $content_navigation['user-page']['userpage'] )
+		) {
+			$this->userPageLink = $content_navigation['user-page']['userpage'];
 		}
 
 		// Core sets no `icon` on views / associated-pages, so the action cluster maps its own.

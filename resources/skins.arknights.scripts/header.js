@@ -101,11 +101,95 @@ function initNotificationLinks() {
  * popup's own toggle event; ext.echo.styles.badge.less paints the class.
  */
 function initNotificationPopups() {
-	mw.hook( 'ext.echo.NotificationBadgeWidget.onInitialize' ).add( ( widget ) => {
+	// MW 1.43: Echo fires this hook with each NotificationBadgeWidget instance.
+	// Also check already-created widget singletons in case Echo initialized before header.js
+	// (mw.hook only replays the last firing).
+	const boundWidgets = new window.WeakSet();
+	const bindWidget = ( widget ) => {
+		if ( !widget || !widget.popup || !widget.$element || boundWidgets.has( widget ) ) {
+			return;
+		}
+		boundWidgets.add( widget );
+		widget.$element.toggleClass( 'is-open', widget.popup.isVisible() );
 		widget.popup.on( 'toggle', ( open ) => {
 			widget.$element.toggleClass( 'is-open', open );
 		} );
+	};
+	mw.hook( 'ext.echo.NotificationBadgeWidget.onInitialize' ).add( bindWidget );
+	if ( window.mw && mw.echo && mw.echo.ui ) {
+		bindWidget( mw.echo.ui.alertWidget );
+		bindWidget( mw.echo.ui.messageWidget );
+	}
+
+	// MW 1.47: Echo replaced NotificationBadgeWidget with NotificationBadgeController and no
+	// longer fires the hook above. Each badge <a> carries data-badge-icon ("bell" / "tray"),
+	// matching the icon widget in its popup's head inside body > .mw-echo-ui-overlay; mirror
+	// OOUI's oo-ui-element-hidden class onto the badge's <li>.
+	const notifications = document.querySelector( '.ak-header__notifications' );
+	if ( !notifications || !notifications.querySelector( 'a[data-badge-icon]' ) ) {
+		return;
+	}
+
+	const observed = new window.WeakSet();
+	const badgeItemForPopup = ( popup ) => {
+		const iconEl = popup.querySelector( '.oo-ui-popupWidget-head > .oo-ui-iconWidget' );
+		if ( !iconEl ) {
+			return null;
+		}
+		const badges = notifications.querySelectorAll( 'a[data-badge-icon]' );
+		for ( const badge of badges ) {
+			const icon = badge.dataset.badgeIcon;
+			if ( icon && iconEl.classList.contains( 'oo-ui-icon-' + icon ) ) {
+				return badge.closest( 'li' );
+			}
+		}
+		return null;
+	};
+
+	const watchPopup = ( popup ) => {
+		if ( observed.has( popup ) ) {
+			return;
+		}
+		const item = badgeItemForPopup( popup );
+		if ( !item ) {
+			return;
+		}
+		observed.add( popup );
+		const sync = () => {
+			item.classList.toggle( 'is-open', !popup.classList.contains( 'oo-ui-element-hidden' ) );
+		};
+		sync();
+		new window.MutationObserver( sync ).observe( popup, {
+			attributes: true,
+			attributeFilter: [ 'class' ]
+		} );
+	};
+
+	const watchOverlay = ( overlay ) => {
+		const scan = () => {
+			Array.prototype.forEach.call(
+				overlay.querySelectorAll( '.mw-echo-ui-notificationBadgeController-popup' ),
+				watchPopup
+			);
+		};
+		scan();
+		new window.MutationObserver( scan ).observe( overlay, { childList: true } );
+	};
+
+	const existing = document.querySelector( 'body > .mw-echo-ui-overlay' );
+	if ( existing ) {
+		watchOverlay( existing );
+		return;
+	}
+
+	const bodyObserver = new window.MutationObserver( () => {
+		const overlay = document.querySelector( 'body > .mw-echo-ui-overlay' );
+		if ( overlay ) {
+			bodyObserver.disconnect();
+			watchOverlay( overlay );
+		}
 	} );
+	bodyObserver.observe( document.body, { childList: true } );
 }
 
 function init() {

@@ -59,14 +59,38 @@ class ArknightsComponentUserMenu implements ArknightsComponent {
 			'data-user-menu' => $userMenu,
 			// Head of the card: the user page link lifted out of the personal tools (see
 			// SkinArknights::runOnSkinTemplateNavigationHooks). Null → the head is plain text.
-			'data-user-page' => isset( $this->userPageLink['href'] ) ? [
-				'href' => $this->userPageLink['href'],
-				'html-attributes' => Html::expandAttributes(
-					Linker::tooltipAndAccesskeyAttribs( 'pt-userpage' )
-				),
-			] : null,
+			'data-user-page' => $this->buildUserPageData(),
 			'data-notifications' => $notifications && !$notifications['is-empty'] ? $notifications : null,
 			'data-user-interface-preferences' => $uiPrefs && !$uiPrefs['is-empty'] ? $uiPrefs : null,
+		];
+	}
+
+	private function buildUserPageData(): ?array {
+		if ( !isset( $this->userPageLink['href'] ) ) {
+			return null;
+		}
+		$linkClass = $this->userPageLink['link-class'] ?? [];
+		$classes = [];
+		if ( is_string( $linkClass ) ) {
+			$classes = [ $linkClass ];
+		} elseif ( is_array( $linkClass ) ) {
+			foreach ( $linkClass as $key => $val ) {
+				if ( is_int( $key ) && is_string( $val ) ) {
+					$classes[] = $val;
+				} elseif ( is_string( $key ) && $val ) {
+					$classes[] = $key;
+				}
+			}
+		}
+		$class = trim( implode( ' ', $classes ) );
+		$tooltipOptions = ( $this->userPageLink['exists'] ?? true ) ? [] : [ 'nonexisting' ];
+
+		return [
+			'href' => $this->userPageLink['href'],
+			'class' => $class !== '' ? $class : null,
+			'html-attributes' => Html::expandAttributes(
+				Linker::tooltipAndAccesskeyAttribs( 'pt-userpage', [], $tooltipOptions )
+			),
 		];
 	}
 }

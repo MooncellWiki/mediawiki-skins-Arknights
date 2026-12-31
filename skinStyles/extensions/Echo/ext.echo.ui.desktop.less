@@ -17,10 +17,13 @@
  */
 @import '../../../resources/skins.arknights.styles/chrome-palette.generated.less';
 
-@echo-popup: ~'.mw-echo-ui-notificationBadgeButtonPopupWidget-popup';
+// MW 1.43 uses NotificationBadgeWidget; MW 1.47 refactored it into NotificationBadgeController.
+// Wrap each pair in :is() so LESS treats it as a single compound selector when nesting.
+@echo-popup: ~':is( .mw-echo-ui-notificationBadgeButtonPopupWidget-popup, .mw-echo-ui-notificationBadgeController-popup )';
 // Each row's "…" menu. Echo puts it in a container of its own next to the popup in the overlay,
 // not inside it, so it needs the palette separately.
-@echo-popup-menus: ~'.mw-echo-ui-NotificationBadgeWidget-overlay-menu';
+@echo-popup-menus: ~':is( .mw-echo-ui-NotificationBadgeWidget-overlay-menu, .mw-echo-ui-NotificationBadgeController-overlay-menu )';
+@echo-popup-footer: ~':is( .mw-echo-ui-notificationBadgeButtonPopupWidget-footer, .mw-echo-ui-notificationBadgeController-footer )';
 
 /**
  * Palette.
@@ -116,16 +119,20 @@
 
 // "所有通知" / "参数设置": no fill either, a line on top.
 .mw-echo-ui-notificationsWidget-loading,
-.mw-echo-ui-notificationBadgeButtonPopupWidget-footer {
+@{echo-popup-footer} {
 	background: none;
 	border-color: var( --ak-border );
 	color: var( --ak-fg );
 }
 
-.mw-echo-ui-notificationBadgeButtonPopupWidget-footer .oo-ui-buttonElement-button {
+@{echo-popup-footer} .oo-ui-buttonElement-framed.oo-ui-widget-enabled > .oo-ui-buttonElement-button {
+	background: none;
+	border-color: transparent;
 	color: var( --ak-fg-secondary );
 
 	&:hover {
+		background: var( --ak-bg-hover );
+		border-color: transparent;
 		color: var( --ak-accent );
 	}
 }
