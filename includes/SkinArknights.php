@@ -216,6 +216,8 @@ class SkinArknights extends SkinMustache {
 		$menuSidebar = new ArknightsComponentMenuSidebar( $config, $localizer, $wikitextMenus );
 		$menuSidebarData = $menuSidebar->getTemplateData();
 
+		$footerData = self::extractFooterData( $parentData );
+
 		$components = [
 			'data-main-menu' => new ArknightsComponentMainMenu(
 				$config,
@@ -253,11 +255,11 @@ class SkinArknights extends SkinMustache {
 				$config
 			),
 			'data-page-footer' => new ArknightsComponentPageFooter(
-				$parentData['data-footer']['data-info'] ?? []
+				$footerData['data-info']
 			),
 			'data-footer' => new ArknightsComponentFooter(
 				$localizer,
-				$parentData['data-footer'] ?? [],
+				$footerData,
 				FooterLinksParser::parse( $this )
 			),
 		];
@@ -417,6 +419,42 @@ class SkinArknights extends SkinMustache {
 		if ( $siteTools ) {
 			$sidebar['site-tools'] = $siteTools;
 		}
+	}
+
+	/**
+	 * Resolve core's footer sections across MW 1.43 and MW 1.47+.
+	 *
+	 * MW 1.43 always populates $parentData['data-footer'] (`data-info`, `data-places`,
+	 * `data-icons`). Starting in MW 1.47 (T318376), skins that declare any `footer-*`
+	 * entry under skin.json's `menus` no longer receive `data-footer` — core instead
+	 * emits those sections as portlets under `$parentData['data-portlets']['data-footer-*']`.
+	 *
+	 * @param array $parentData
+	 * @return array{data-info: array, data-places: array, data-icons: array}
+	 */
+	private static function extractFooterData( array $parentData ): array {
+		$footer = $parentData['data-footer'] ?? null;
+		if ( is_array( $footer ) && $footer !== [] ) {
+			return [
+				'data-info' => is_array( $footer['data-info'] ?? null ) ? $footer['data-info'] : [],
+				'data-places' => is_array( $footer['data-places'] ?? null ) ? $footer['data-places'] : [],
+				'data-icons' => is_array( $footer['data-icons'] ?? null ) ? $footer['data-icons'] : [],
+			];
+		}
+
+		$portlets = is_array( $parentData['data-portlets'] ?? null ) ? $parentData['data-portlets'] : [];
+		$icons = is_array( $portlets['data-footer-icons'] ?? null ) ? $portlets['data-footer-icons'] : [];
+		if ( $icons !== [] && empty( $icons['className'] ) ) {
+			// Legacy SkinComponentFooter set className => 'noprint' on data-icons;
+			// portlet data does not carry it (SkinVector22 adds noprint manually too).
+			$icons['className'] = 'noprint';
+		}
+
+		return [
+			'data-info' => is_array( $portlets['data-footer-info'] ?? null ) ? $portlets['data-footer-info'] : [],
+			'data-places' => is_array( $portlets['data-footer-places'] ?? null ) ? $portlets['data-footer-places'] : [],
+			'data-icons' => $icons,
+		];
 	}
 
 	/**

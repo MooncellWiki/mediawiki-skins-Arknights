@@ -15,7 +15,7 @@ class ArknightsComponentFooter implements ArknightsComponent {
 
 	/**
 	 * @param MessageLocalizer $localizer
-	 * @param array $footerData core's data-footer
+	 * @param array $footerData core's data-footer (or MW 1.47+ data-portlets footer sections)
 	 * @param array[] $linkColumns FooterLinksParser::parse() output
 	 */
 	public function __construct(
@@ -34,13 +34,56 @@ class ArknightsComponentFooter implements ArknightsComponent {
 		return trim( $html ) !== '' ? $html : null;
 	}
 
+	/**
+	 * Normalize a footer list section (`data-places` or `data-icons`) so every item has
+	 * explicit `string|false` `id` and non-empty `html`, preventing Mustache from inheriting
+	 * the enclosing list's `id` when an extension supplies an HTML-only item without an id.
+	 *
+	 * @param mixed $section
+	 * @param string $defaultId
+	 * @return array|null
+	 */
+	private static function normalizeListSection( mixed $section, string $defaultId ): ?array {
+		if ( !is_array( $section ) ) {
+			return null;
+		}
+		$items = [];
+		foreach ( $section['array-items'] ?? [] as $item ) {
+			if ( !is_array( $item ) || ( $item['html'] ?? '' ) === '' ) {
+				continue;
+			}
+			$itemId = $item['id'] ?? null;
+			$items[] = [
+				// Use `false` (not `null` or `''`) when absent: `null` falls through to the
+				// enclosing list's `id` in Mustache, while `''` is truthy in LightnCandy.
+				'id' => is_string( $itemId ) && $itemId !== '' ? $itemId : false,
+				'html' => $item['html'],
+			];
+		}
+		if ( !$items ) {
+			return null;
+		}
+		$className = $section['className'] ?? null;
+		return [
+			'id' => is_string( $section['id'] ?? null ) && $section['id'] !== ''
+				? $section['id']
+				: $defaultId,
+			'className' => is_string( $className ) && $className !== '' ? $className : null,
+			'array-items' => $items,
+		];
+	}
+
 	public function getTemplateData(): array {
-		$places = $this->footerData['data-places'] ?? [];
-		$icons = $this->footerData['data-icons'] ?? [];
 		return [
 			'array-link-columns' => $this->linkColumns,
-			'data-places' => !empty( $places['array-items'] ) ? $places : null,
-			'data-icons' => !empty( $icons['array-items'] ) ? $icons : null,
+			'data-places' => self::normalizeListSection(
+				$this->footerData['data-places'] ?? null,
+				'footer-places'
+			),
+			'data-icons' => self::normalizeListSection(
+				$this->footerData['data-icons'] ?? null,
+				'footer-icons'
+			),
 			'html-footer-desc' => $this->parseMessage( 'arknights-footer-desc' ),
 			'html-footer-tagline' => $this->parseMessage( 'arknights-footer-tagline' ),
 		];

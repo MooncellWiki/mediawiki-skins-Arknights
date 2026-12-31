@@ -29,7 +29,7 @@
 		{{#data-places}}
 		<nav class="ak-footer__col{{#className}} {{.}}{{/className}}" aria-label="{{msg-arknights-footer-about}}">
 			<h4>{{msg-arknights-footer-about}}</h4>
-			<ul id="{{id}}">{{#array-items}}<li id="{{id}}">{{{html}}}</li>{{/array-items}}</ul>
+			<ul id="{{id}}">{{#array-items}}<li{{#id}} id="{{.}}"{{/id}}>{{{html}}}</li>{{/array-items}}</ul>
 		</nav>
 		{{/data-places}}
 	</div>
@@ -39,7 +39,7 @@
 			<span class="ak-en">{{msg-arknights-footer-powered}}</span>
 		</div>
 		{{#data-icons}}
-		<ul class="ak-footer__icons{{#className}} {{.}}{{/className}}" id="{{id}}">{{#array-items}}<li id="{{id}}">{{{html}}}</li>{{/array-items}}</ul>
+		<ul class="ak-footer__icons{{#className}} {{.}}{{/className}}" id="{{id}}">{{#array-items}}<li{{#id}} id="{{.}}"{{/id}}>{{{html}}}</li>{{/array-items}}</ul>
 		{{/data-icons}}
 	</div>
 	<span class="ak-watermark" aria-hidden="true">{{msg-sitetitle}}</span>

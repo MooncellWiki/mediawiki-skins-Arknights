@@ -6,7 +6,7 @@ namespace MediaWiki\Skins\Arknights\Components;
 
 /**
  * Last-modified / credits / copyright block rendered under the article body
- * (data-footer.data-info from core).
+ * (core's data-footer.data-info or MW 1.47+ data-portlets.data-footer-info).
  */
 class ArknightsComponentPageFooter implements ArknightsComponent {
 
@@ -21,8 +21,11 @@ class ArknightsComponentPageFooter implements ArknightsComponent {
 			if ( !is_array( $item ) || ( $item['html'] ?? '' ) === '' ) {
 				continue;
 			}
+			$itemId = $item['id'] ?? null;
 			$items[] = [
-				'id' => $item['id'] ?? '',
+				// Use `false` when absent: `null` inherits the parent list's `id` in Mustache,
+				// while `''` is truthy in LightnCandy.
+				'id' => is_string( $itemId ) && $itemId !== '' ? $itemId : false,
 				'name' => $item['name'] ?? '',
 				'html' => $item['html'],
 			];

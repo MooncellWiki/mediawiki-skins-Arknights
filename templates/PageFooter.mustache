@@ -4,5 +4,5 @@
 	The category bar (html-categories) is emitted by skin.mustache after the paper.
 }}
 {{#data-page-footer}}
-<ul class="ak-body-foot" id="{{id}}">{{#array-items}}<li id="{{id}}" class="ak-body-foot__{{name}}">{{{html}}}</li>{{/array-items}}</ul>
+<ul class="ak-body-foot" id="{{id}}">{{#array-items}}<li{{#id}} id="{{.}}"{{/id}} class="ak-body-foot__{{name}}">{{{html}}}</li>{{/array-items}}</ul>
 {{/data-page-footer}}
