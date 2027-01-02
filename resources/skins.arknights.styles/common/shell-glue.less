@@ -179,10 +179,10 @@
 		}
 
 		/**
-		 * Hold the icon column open for rows that have no icon: gadgets and core modules add
-		 * entries from JavaScript with mw.util.addPortletLink long after the skin has rendered
-		 * (「全部展开」, id `t-collapsible-toggle-all`, is one), so no server-side pass can reach
-		 * them. Without a placeholder their label slides left and the card reads as broken.
+		 * Hold the icon column open for rows that have no icon: gadgets and user scripts add
+		 * entries from JavaScript with mw.util.addPortletLink long after the skin has rendered,
+		 * so no server-side pass can reach them. Without a placeholder their label slides left
+		 * and the card reads as broken.
 		 */
 		&:not( :has( > .ak-icon ) )::before {
 			content: '';
@@ -192,6 +192,28 @@
 
 		&:hover .ak-icon {
 			color: var( --ak-fg );
+		}
+	}
+
+	// Core's `mediawiki.page.ready` (toggleAllCollapsibles.js) appends 「全部展开 / 全部折叠」
+	// (`#t-collapsible-toggle-all`) to `#p-tb` client-side and rewrites `a.textContent` on every
+	// click, which would wipe out any child `<span class="ak-icon">`. Draw the icon on `a::before`
+	// instead and swap it via the `aria-expanded` attribute core already maintains.
+	#t-collapsible-toggle-all > a {
+		&::before {
+			content: '';
+			flex: none;
+			color: var( --ak-fg-muted );
+			.cdx-mixin-css-icon( @cdx-icon-expand, currentColor, 18px );
+		}
+
+		&:hover::before,
+		&:focus-visible::before {
+			color: var( --ak-fg );
+		}
+
+		&[ aria-expanded='true' ]::before {
+			.cdx-mixin-css-icon-background-image( @cdx-icon-collapse, currentColor );
 		}
 	}
 
@@ -214,16 +236,18 @@
 	display: block;
 }
 
-// SMW's entity examiner holds a loading bar in its indicator until its API check answers, then
-// swaps in its findings or nothing. The bar tells a reader nothing: hidden, and while it is all the
-// indicator holds the eyebrow row doesn't open for it (extends chrome/page-header.css's
-// "nothing but empty indicators" rule — :has() can't nest, hence the third branch spelled out;
-// one :not( :has() ) per branch because less.php can't parse a selector list inside :has()).
+// SMW's entity examiner holds a placeholder in its indicator until its API check answers, then
+// swaps in its findings or nothing (SMW <= 7.3 uses `.smw-indicator-vertical-bar-loader`,
+// SMW 7.5+ uses hidden `.smw-entity-examiner-placeholder`). The placeholder tells a reader
+// nothing: hidden, and while it is all the indicator holds the eyebrow row doesn't open for it
+// (extends chrome/page-header.css's "nothing but empty indicators" rule — :has() can't nest,
+// hence the third branch spelled out; one :not( :has() ) per branch because less.php can't
+// parse a selector list inside :has()).
 #mw-indicator-smw-entity-examiner > .smw-indicator-vertical-bar-loader {
 	display: none;
 }
 
-.ak-page-header__top:not( :has( > :not( .mw-indicators ) ) ):not( :has( > .mw-indicators > :not( :empty ):not( #mw-indicator-smw-entity-examiner ) ) ):not( :has( > .mw-indicators > #mw-indicator-smw-entity-examiner > :not( .smw-indicator-vertical-bar-loader ) ) ) {
+.ak-page-header__top:not( :has( > :not( .mw-indicators ) ) ):not( :has( > .mw-indicators > :not( :empty ):not( #mw-indicator-smw-entity-examiner ) ) ):not( :has( > .mw-indicators > #mw-indicator-smw-entity-examiner > :not( .smw-indicator-vertical-bar-loader ):not( .smw-entity-examiner-placeholder ) ) ) {
 	display: none;
 }
 

@@ -33,21 +33,35 @@ class ArknightsComponentPageTools implements ArknightsComponent {
 	 * Visibility condition for the views/actions tabs:
 	 * true | false | 'login' | 'permission-<right>' (e.g. permission-edit)
 	 */
-	private function shouldShowPageTools(): bool {
-		$condition = $this->config->get( 'ArknightsShowPageTools' );
+	public static function isTabsVisible(
+		Config $config,
+		User $user,
+		Title $title,
+		PermissionManager $permissionManager
+	): bool {
+		$condition = $config->get( 'ArknightsShowPageTools' );
 
 		if ( $condition === 'login' ) {
-			return $this->user->isRegistered();
+			return $user->isRegistered();
 		}
 		if ( is_string( $condition ) && str_starts_with( $condition, 'permission-' ) ) {
 			$permission = substr( $condition, 11 );
 			try {
-				return $this->permissionManager->userCan( $permission, $this->user, $this->title );
+				return $permissionManager->userCan( $permission, $user, $title );
 			} catch ( Exception ) {
 				return false;
 			}
 		}
 		return (bool)$condition;
+	}
+
+	private function shouldShowPageTools(): bool {
+		return self::isTabsVisible(
+			$this->config,
+			$this->user,
+			$this->title,
+			$this->permissionManager
+		);
 	}
 
 	private function menu( string $key ): ?array {

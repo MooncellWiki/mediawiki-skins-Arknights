@@ -4,6 +4,7 @@ declare( strict_types=1 );
 
 namespace MediaWiki\Skins\Arknights;
 
+use MediaWiki\Linker\Linker;
 use MediaWiki\Output\OutputPage;
 use MediaWiki\Permissions\PermissionManager;
 use MediaWiki\Skin\SkinComponentUtils;
@@ -39,6 +40,13 @@ class SkinArknights extends SkinMustache {
 	 * Filled in runOnSkinTemplateNavigationHooks(), read in getTemplateData().
 	 */
 	private ?array $userPageLink = null;
+
+	/**
+	 * Whether core's built-in protection indicator (Article::showProtectionIndicator) was
+	 * merged into the edit / viewsource tab icon, so getTemplateData() omits it from the
+	 * top indicator row. Filled in runOnSkinTemplateNavigationHooks(), read in getTemplateData().
+	 */
+	private bool $mergedProtectionIndicator = false;
 
 	private ?ReadingPreferences $readingPreferences = null;
 
@@ -143,8 +151,49 @@ class SkinArknights extends SkinMustache {
 			$this->userPageLink = $content_navigation['user-page']['userpage'];
 		}
 
-		// Core sets no `icon` on views / associated-pages, so the action cluster maps its own.
+		// Core sets no `icon` on views / associated-pages in MW 1.43; MW 1.47 sets `edit`
+		// and `editLock` on edit / viewsource. Merge core's page protection indicator into the
+		// edit / viewsource icon when the tabs are visible so protected pages do not open an
+		// extra indicator row above the title, and keep `editLock` reserved for protected pages.
+		$this->mergedProtectionIndicator = false;
 		if ( isset( $content_navigation['views'] ) && is_array( $content_navigation['views'] ) ) {
+			$navTitle = $skin->getTitle();
+			$protectionTitle = $this->findCoreProtectionIndicatorTitle();
+			$tabsVisible = $navTitle !== null && ArknightsComponentPageTools::isTabsVisible(
+				$this->getConfig(),
+				$this->getUser(),
+				$navTitle,
+				$this->permissionManager
+			);
+			if ( $protectionTitle !== null && $tabsVisible ) {
+				foreach ( [ 'edit', 've-edit', 'viewsource' ] as $key ) {
+					if ( !isset( $content_navigation['views'][$key] )
+						|| !is_array( $content_navigation['views'][$key] )
+						|| isset( $content_navigation['views'][$key]['html'] )
+						|| isset( $content_navigation['views'][$key]['link-html'] )
+					) {
+						continue;
+					}
+					$content_navigation['views'][$key]['icon'] = 'editLock';
+					if ( $protectionTitle !== '' ) {
+						$this->appendProtectionTooltip(
+							$content_navigation['views'][$key],
+							$key,
+							$protectionTitle
+						);
+					}
+					$this->mergedProtectionIndicator = true;
+				}
+			} elseif ( isset( $content_navigation['views']['viewsource'] )
+				&& is_array( $content_navigation['views']['viewsource'] )
+				&& ( $content_navigation['views']['viewsource']['icon'] ?? '' ) === 'editLock'
+			) {
+				// MW 1.47 core assigns `editLock` to viewsource unconditionally (even on
+				// unprotected pages when anonymous editing is disabled); fall back to `wikiText`
+				// so `editLock` unambiguously reflects edit protection and matches MW 1.43.
+				$content_navigation['views']['viewsource']['icon'] = 'wikiText';
+			}
+
 			MenuItemDecorator::mapIcons( $content_navigation['views'], [
 				'view' => 'eye',
 				'edit' => 'edit',
@@ -275,12 +324,23 @@ class SkinArknights extends SkinMustache {
 		$parentData['data-reading-prefs'] = $this->getReadingPreferencesData();
 		$parentData['html-logo-icon-src'] = $this->getLogoIconSrc( $parentData['data-logos'] ?? [] );
 		// Whitespace-only indicators (SMW's entity examiner holds a "\n" placeholder until its script finds
-		// something) are trimmed to truly :empty, so chrome/page-header.css can collapse the row they sit in
-		$parentData['array-indicators'] = array_map(
-			static fn ( array $indicator ) => [ 'html' => trim( $indicator['html'] ?? '' ) ] + $indicator,
-			$parentData['array-indicators'] ?? []
-		);
-		$parentData['has-indicators'] = !empty( $parentData['array-indicators'] );
+		// something) are trimmed to truly :empty, so chrome/page-header.css can collapse the row they sit in.
+		// Core's protection indicator is dropped here once merged into the edit / viewsource button icon.
+		$indicators = [];
+		foreach ( $parentData['array-indicators'] ?? [] as $indicator ) {
+			if ( !is_array( $indicator ) ) {
+				continue;
+			}
+			$html = trim( $indicator['html'] ?? '' );
+			if ( $this->mergedProtectionIndicator
+				&& self::isCoreProtectionIndicator( (string)( $indicator['id'] ?? '' ), $html, true )
+			) {
+				continue;
+			}
+			$indicators[] = [ 'html' => $html ] + $indicator;
+		}
+		$parentData['array-indicators'] = $indicators;
+		$parentData['has-indicators'] = !empty( $indicators );
 		// Between announcements MediaWiki:Sitenotice is left as an empty shell (on PRTS an empty .nomobile
 		// and an empty .mobileonly div around two transcluded subpages). .ak-sitenotice would still render
 		// with its top padding — 12px above every page — so a notice that shows nothing is not output at all.
@@ -526,6 +586,99 @@ class SkinArknights extends SkinMustache {
 		}
 		$text = html_entity_decode( strip_tags( $html ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 		return preg_replace( '/[\s\x{00A0}\x{200B}\x{FEFF}]+/u', '', $text ) === '';
+	}
+
+	/**
+	 * Whether an indicator entry is core's built-in protection indicator
+	 * (Article::showProtectionIndicator) rather than a custom <indicator> or extension badge.
+	 *
+	 * @param string $id Raw indicator name (`protection-*`) or escaped DOM id
+	 *   (`mw-indicator-protection-*`) when $isDomId is true.
+	 * @param string $html Rendered indicator HTML
+	 * @param bool $isDomId True when $id already carries the `mw-indicator-` prefix
+	 */
+	private static function isCoreProtectionIndicator(
+		string $id,
+		string $html,
+		bool $isDomId = false
+	): bool {
+		$prefix = $isDomId ? 'mw-indicator-protection-' : 'protection-';
+		if ( !str_starts_with( $id, $prefix ) ) {
+			return false;
+		}
+		return preg_match(
+			'/<a\b[^>]*\bclass=["\'][^"\']*\bmw-protection-indicator-icon--lock\b/i',
+			$html
+		) === 1;
+	}
+
+	/**
+	 * Find core's protection indicator on OutputPage and return its decoded tooltip message
+	 * (empty string if present without a title), or null when absent.
+	 */
+	private function findCoreProtectionIndicatorTitle(): ?string {
+		foreach ( $this->getOutput()->getIndicators() as $name => $html ) {
+			if ( !is_string( $name ) || !is_string( $html )
+				|| !self::isCoreProtectionIndicator( $name, $html )
+			) {
+				continue;
+			}
+			if ( preg_match( '/<a\b[^>]*\btitle=(?:"([^"]*)"|\'([^\']*)\')/i', $html, $matches ) ) {
+				$rawTitle = $matches[1] !== '' ? $matches[1] : ( $matches[2] ?? '' );
+				return trim( html_entity_decode( $rawTitle, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
+			}
+			return '';
+		}
+		return null;
+	}
+
+	/**
+	 * Append core's protection message to an edit / viewsource tab tooltip while preserving
+	 * its accesskey and leaving the trailing `[key]` marker intact for
+	 * `jquery.accessKeyLabel` to rewrite client-side.
+	 *
+	 * @param array &$item Content navigation entry in `$content_navigation['views']`
+	 * @param string $key Menu key (`edit`, `ve-edit`, `viewsource`)
+	 * @param string $protectionTitle Decoded protection tooltip text
+	 */
+	private function appendProtectionTooltip(
+		array &$item,
+		string $key,
+		string $protectionTitle
+	): void {
+		$localizer = $this->getContext();
+		$tooltipId = $item['single-id'] ?? $item['id'] ?? "ca-$key";
+		$tooltipParams = $item['tooltip-params'] ?? [];
+		$tooltipOption = ( isset( $item['exists'] ) && $item['exists'] === false )
+			? 'nonexisting'
+			: null;
+
+		if ( isset( $item['title'] ) && is_string( $item['title'] ) && $item['title'] !== '' ) {
+			$baseTitle = $item['title'];
+		} else {
+			$resolved = Linker::titleAttrib( $tooltipId, $tooltipOption, $tooltipParams, $localizer );
+			$baseTitle = is_string( $resolved ) ? $resolved : '';
+		}
+
+		$combinedTitle = $baseTitle !== ''
+			? rtrim( $baseTitle ) . "\n" . $protectionTitle
+			: $protectionTitle;
+
+		$allowAccessKey = empty( $item['tooltiponly'] )
+			&& !in_array( $this->getActionName(), [ 'edit', 'submit' ], true );
+		if ( $allowAccessKey ) {
+			$accesskey = $item['accesskey'] ?? Linker::accesskey( $tooltipId, $localizer );
+			if ( is_string( $accesskey ) && $accesskey !== '' ) {
+				$combinedTitle .= $localizer->msg( 'word-separator' )->text()
+					. $localizer->msg( 'brackets', $accesskey )->text();
+				$item['accesskey'] = $accesskey;
+			}
+		}
+
+		$item['title'] = $combinedTitle;
+		// Keep `id` on the <li> untouched while stopping SkinComponentListItem /
+		// SkinComponentLink from overwriting the merged `title` via `single-id`.
+		$item['single-id'] = '';
 	}
 
 	/**
